@@ -1,0 +1,34 @@
+# OpenAI Configuration
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_BASE_URL=https://api.openai.com/v1
+
+# Anthropic Claude Configuration
+ANTHROPIC_API_KEY=your_anthropic_api_key
+
+# Cohere Configuration
+COHERE_API_KEY=your_cohere_api_key
+
+# Huawei Cloud Configuration
+HUAWEI_ACCESS_KEY=your_huawei_access_key
+HUAWEI_SECRET_KEY=your_huawei_secret_key
+HUAWEI_REGION=cn-north-4
+
+# Alibaba Cloud Configuration
+ALIBABA_ACCESS_KEY_ID=your_alibaba_access_key_id
+ALIBABA_ACCESS_KEY_SECRET=your_alibaba_access_key_secret
+ALIBABA_REGION=cn-hangzhou
+
+# Vector Database Configuration
+MILVUS_HOST=localhost
+MILVUS_PORT=19530
+QDRANT_URL=http://localhost:6333
+
+# Redis Configuration (for memory)
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=
+
+# Application Configuration
+APP_ENV=development
+LOG_LEVEL=INFO
+DEBUG=True

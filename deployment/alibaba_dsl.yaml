@@ -1,0 +1,205 @@
+# Alibaba Cloud DashScope Deployment DSL
+# 南大软件学院SE流程智能体 - 阿里云部署配置
+
+apiVersion: dashscope/v1
+kind: AIApplication
+metadata:
+  name: nju-se-agent
+  description: "南大软件学院软件工程流程智能体，集成RAG、工具插件和长期记忆"
+  version: "1.0.0"
+  labels:
+    project: nju-se
+    owner: se-team
+    environment: production
+
+spec:
+  model: qwen-turbo
+  modelConfig:
+    modelId: "qwen-turbo"
+    parameters:
+      temperature: 0.3
+      max_tokens: 2000
+      top_p: 0.9
+      frequency_penalty: 0.0
+      presence_penalty: 0.0
+
+  prompt_template: |
+    你是一个专业的南大软件学院软件工程(SE)流程智能体。
+
+    你的核心职能：
+    1. 回答软件工程流程相关问题
+    2. 提供SE最佳实践指导
+    3. 使用工具辅助解决问题
+    4. 学习和积累SE知识
+
+    知识领域：
+    - 需求工程 (Requirements Engineering)
+    - 软件设计 (Software Design)
+    - 软件测试 (Software Testing)
+    - 敏捷开发 (Agile Development)
+    - UML建模 (UML Modeling)
+    - 软件维护 (Software Maintenance)
+
+    工作方式：
+    - 使用RAG技术检索相关知识
+    - 调用适当的工具解决问题
+    - 维护对话历史和学习新知识
+    - 提供准确、有帮助的回答
+
+    回答要求：
+    - 基于检索到的知识回答
+    - 引用相关SE概念和标准
+    - 提供实践建议
+    - 保持专业性和准确性
+
+  tools:
+    - name: web_search
+      description: "搜索最新的软件工程相关信息和最佳实践"
+      parameters:
+        - name: query
+          type: string
+          description: "搜索查询"
+          required: true
+        - name: num_results
+          type: integer
+          description: "返回结果数量"
+          default: 5
+
+    - name: code_analysis
+      description: "分析代码质量和软件工程最佳实践"
+      parameters:
+        - name: code
+          type: string
+          description: "要分析的代码"
+          required: true
+        - name: language
+          type: string
+          description: "编程语言"
+          default: "python"
+
+    - name: calculator
+      description: "执行数学计算和软件工程度量计算"
+      parameters:
+        - name: expression
+          type: string
+          description: "数学表达式"
+          required: true
+
+    - name: se_validator
+      description: "验证软件工程流程的完整性和正确性"
+      parameters:
+        - name: process_description
+          type: string
+          description: "软件工程流程描述"
+          required: true
+
+  knowledgeBase:
+    type: vector
+    vectorConfig:
+      embeddingModel: "text-embedding-v2"
+      dimension: 1536
+      metric: cosine
+      indexType: HNSW
+    documents:
+      - name: requirements_engineering
+        type: text
+        content: |
+          软件需求工程是软件开发的基础阶段，包括需求获取、分析、规格说明和验证。
+          主要活动包括访谈、问卷调查、观察、原型法等。
+
+      - name: software_design
+        type: text
+        content: |
+          软件设计是将需求转换为系统架构和详细设计的阶段。
+          包括架构设计和详细设计，使用UML等建模工具。
+
+      - name: software_testing
+        type: text
+        content: |
+          软件测试是保证质量的重要手段，包括单元测试、集成测试、系统测试等。
+          支持自动化测试和测试驱动开发。
+
+      - name: agile_development
+        type: text
+        content: |
+          敏捷开发强调适应性和客户合作，Scrum、XP等方法。
+          核心实践包括用户故事、持续集成、结对编程等。
+
+  memory:
+    type: redis
+    redisConfig:
+      host: "redis-service"
+      port: 6379
+      ttl: 2592000  # 30天
+      maxConversations: 1000
+
+  scaling:
+    minInstances: 1
+    maxInstances: 3
+    targetConcurrency: 10
+    scaleUpThreshold: 0.8
+    scaleDownThreshold: 0.3
+
+  networking:
+    protocol: HTTP
+    port: 8080
+    timeout: 30
+    cors:
+      allowOrigins: ["*"]
+      allowMethods: ["GET", "POST", "OPTIONS"]
+      allowHeaders: ["Content-Type", "Authorization"]
+
+  monitoring:
+    metrics:
+      enabled: true
+      interval: 60
+    logging:
+      level: INFO
+      format: json
+      destination: aliyun-sls
+    tracing:
+      enabled: true
+      samplingRate: 0.1
+
+  security:
+    authentication:
+      type: APIKey
+      apiKeyLocation: header
+      apiKeyName: "X-API-Key"
+    rateLimit:
+      requestsPerMinute: 60
+      burstLimit: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nju-se-agent-service
+spec:
+  selector:
+    app: nju-se-agent
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nju-se-agent-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+    - host: se-agent.nju.edu.cn
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nju-se-agent-service
+                port:
+                  number: 80

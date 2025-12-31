@@ -1,0 +1,155 @@
+# Huawei Cloud ModelArts Deployment DSL
+# 南大软件学院SE流程智能体 - 华为云部署配置
+
+apiVersion: modelarts/v1
+kind: AIModel
+metadata:
+  name: nju-se-agent
+  description: "南大软件学院软件工程流程智能体，集成RAG、工具插件和长期记忆"
+  version: "1.0.0"
+  labels:
+    project: nju-se
+    owner: se-team
+
+spec:
+  model:
+    framework: Python
+    version: "3.8"
+    runtime: python3.8
+    modelType: Custom
+    modelFormat: PythonScript
+    dependencies:
+      - langchain>=0.1.0
+      - faiss-cpu>=1.7.4
+      - chromadb>=0.4.18
+      - pymilvus>=2.3.0
+      - redis>=4.5.0
+      - openai>=1.0.0
+      - cohere>=4.0.0
+      - sentence-transformers>=2.2.2
+      - pydantic>=2.0.0
+      - fastapi>=0.104.0
+      - uvicorn>=0.24.0
+
+  service:
+    serviceName: nju-se-agent-service
+    replicas: 2
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+    autoscaling:
+      minReplicas: 1
+      maxReplicas: 5
+      targetCPUUtilizationPercentage: 70
+      targetMemoryUtilizationPercentage: 80
+
+  config:
+    # RAG配置
+    ragConfig:
+      embeddingModel: "text-embedding-3-large"
+      vectorDb: "milvus"
+      chunkSize: 1000
+      chunkOverlap: 200
+      topK: 10
+      reranking: true
+      rerankModel: "cohere"
+
+    # 记忆系统配置
+    memoryConfig:
+      type: "hybrid"
+      ttlDays: 30
+      maxConversations: 1000
+      redisHost: "redis-service"
+      redisPort: 6379
+
+    # 工具插件配置
+    toolsConfig:
+      enabled:
+        - web_search
+        - code_analysis
+        - document_reader
+        - calculator
+        - se_validator
+      mcpServers:
+        - filesystem
+        - github
+        - database
+
+    # LLM配置
+    llmConfig:
+      primaryModel: "gpt-4-turbo-preview"
+      fallbackModel: "claude-3-sonnet-20240229"
+      temperature: 0.3
+      maxTokens: 2000
+
+    # SE知识库配置
+    knowledgeConfig:
+      topics:
+        - requirements
+        - design
+        - testing
+        - agile
+        - uml
+        - maintenance
+      updateFrequency: "weekly"
+
+  monitoring:
+    metrics:
+      - request_count
+      - response_time
+      - error_rate
+      - token_usage
+    logging:
+      level: INFO
+      format: json
+    healthCheck:
+      path: /health
+      interval: 30s
+      timeout: 10s
+
+  networking:
+    ports:
+      - port: 80
+        targetPort: 8080
+        protocol: TCP
+    ingress:
+      enabled: true
+      className: nginx
+      hosts:
+        - host: se-agent.nju.edu.cn
+          paths:
+            - path: /
+              pathType: Prefix
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nju-se-agent-config
+data:
+  prompt_template: |
+    你是一个专业的南大软件学院软件工程(SE)流程智能体。
+
+    你的核心职能：
+    1. 回答软件工程流程相关问题
+    2. 提供SE最佳实践指导
+    3. 使用工具辅助解决问题
+    4. 学习和积累SE知识
+
+    知识领域：
+    - 需求工程 (Requirements Engineering)
+    - 软件设计 (Software Design)
+    - 软件测试 (Software Testing)
+    - 敏捷开发 (Agile Development)
+    - UML建模 (UML Modeling)
+    - 软件维护 (Software Maintenance)
+
+    回答要求：
+    - 基于检索到的知识回答
+    - 引用相关SE概念和标准
+    - 提供实践建议
+    - 保持专业性和准确性
